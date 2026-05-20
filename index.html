@@ -151,8 +151,9 @@
     #printArea{display:none;position:static}
     @media print{
       html,body{background:#fff !important;margin:0 !important;padding:0 !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}
-      body>*:not(#printArea){display:none !important}
-      #printArea{display:block !important}
+      *{visibility:hidden !important}
+      #printArea,#printArea *{visibility:visible !important}
+      #printArea{display:block !important;position:fixed !important;left:0 !important;top:0 !important;width:100% !important}
     }
     @media (max-width:420px){
       .g2{grid-template-columns:1fr}
@@ -167,6 +168,22 @@
     .locked-overlay{pointer-events:none;opacity:0.45;user-select:none}
     .unlock-btn{background:linear-gradient(135deg,var(--gold),var(--gold4));color:#111;border:none;border-radius:9px;padding:8px 14px;font-size:12px;font-weight:900;cursor:pointer;min-height:36px;width:auto;display:inline-flex;align-items:center;gap:5px;pointer-events:all}
     .lock-btn{background:#333;color:var(--gold3);border:1px solid var(--gold4);border-radius:9px;padding:8px 14px;font-size:12px;font-weight:900;cursor:pointer;min-height:36px;width:auto;display:inline-flex;align-items:center;gap:5px}
+    /* ── LICENSE GATE ── */
+    #licenseGate{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0a0a0a,#251e0a);display:flex;align-items:center;justify-content:center;padding:20px}
+    .lg-box{background:#fff;border-radius:18px;padding:28px 24px;max-width:360px;width:100%;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+    .lg-logo{width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#f5e6c0,#c9a84c,#7a5c1e);display:grid;place-items:center;font-size:26px;font-weight:900;color:#111;margin:0 auto 14px}
+    .lg-title{font-size:20px;font-weight:900;color:#1a1201;margin-bottom:4px}
+    .lg-sub{font-size:12px;color:#7b6b4a;margin-bottom:20px}
+    .lg-input{width:100%;border:2px solid #e5d8b0;border-radius:11px;padding:12px 14px;font-size:16px;text-align:center;letter-spacing:3px;outline:none;margin-bottom:12px;color:#1a1201}
+    .lg-input:focus{border-color:#c9a84c}
+    .lg-btn{width:100%;background:linear-gradient(135deg,#c9a84c,#7a5c1e);color:#fff;border:none;border-radius:11px;padding:14px;font-size:15px;font-weight:900;cursor:pointer;margin-bottom:10px}
+    .lg-err{color:#b91c1c;font-size:13px;font-weight:700;min-height:20px;margin-bottom:6px}
+    .lg-exp{font-size:11px;color:#7b6b4a;margin-top:8px}
+    #expiredScreen{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0a0a0a,#251e0a);display:none;align-items:center;justify-content:center;padding:20px}
+    .exp-box{background:#fff;border-radius:18px;padding:32px 24px;max-width:360px;width:100%;text-align:center}
+    .exp-icon{font-size:48px;margin-bottom:12px}
+    .exp-title{font-size:22px;font-weight:900;color:#b91c1c;margin-bottom:8px}
+    .exp-msg{font-size:13px;color:#7b6b4a;line-height:1.7}
   </style>
 </head>
 <body>
@@ -328,6 +345,28 @@
   <div id="toast"></div>
   <input id="importFile" type="file" accept="application/json" class="hidden" onchange="onImport(this)" />
 
+  <!-- LICENSE GATE -->
+  <div id="licenseGate">
+    <div class="lg-box">
+      <div class="lg-logo">🔐</div>
+      <div class="lg-title">AURA Gold ZATCA Pro</div>
+      <div class="lg-sub" id="lgSub">Enter your access password to continue</div>
+      <input class="lg-input" type="password" id="lgPwd" placeholder="••••••••" maxlength="32" />
+      <div class="lg-err" id="lgErr"></div>
+      <button class="lg-btn" onclick="lgSubmit()">Unlock App</button>
+      <div class="lg-exp" id="lgExpInfo"></div>
+    </div>
+  </div>
+
+  <!-- EXPIRED SCREEN -->
+  <div id="expiredScreen" style="display:none">
+    <div class="exp-box">
+      <div class="exp-icon">⛔</div>
+      <div class="exp-title">License Expired</div>
+      <div class="exp-msg" id="expMsg">Your license for AURA Gold ZATCA Pro has expired.<br><br>Please contact your vendor to renew.</div>
+    </div>
+  </div>
+
   <script>
   (function(){
     var QR_LOADING=false;
@@ -402,8 +441,8 @@
     const $=id=>document.getElementById(id);
     const t=k=>(T[L]&&T[L][k]!==undefined)?T[L][k]:(T.en[k]??k);
     const nVal=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:0;};
-    const money=n=>Number(n||0).toLocaleString("en",{minimumFractionDigits:0,maximumFractionDigits:0});
-    const num3=n=>Number(n||0).toLocaleString("en",{minimumFractionDigits:0,maximumFractionDigits:0});
+    const money=n=>Number(n||0).toLocaleString("en",{minimumFractionDigits:2,maximumFractionDigits:2});
+    const num3=n=>Number(n||0).toLocaleString("en",{minimumFractionDigits:3,maximumFractionDigits:3});
     const moneyZatca=n=>Number(n||0).toFixed(2);
     const enc=txt=>new TextEncoder().encode(String(txt??""));
 
@@ -735,12 +774,95 @@
 
     $("langSel").addEventListener("change",e=>setLang(e.target.value));
 
-    try{
-      loadSettings();restorePanels();
-      if(!getLS("au.cnt"))saveLS("au.cnt","1");
-      $("invNo").value=useInvoiceNo();$("invDate").value=nowLocal();
-      items=[mkItem()];setLang(L);updateBrand();renderItems();calc();renderHistory();applyLockState();
-    }catch(e){console.error("Init failed:",e);alert("App failed to initialize: "+e.message);}
+    // ══════════════════════════════════════════════════
+    // LICENSE CONFIG — CHANGE THESE TWO VALUES PER CLIENT
+    // ══════════════════════════════════════════════════
+    const LIC_PASSWORD = "gold2024";       // ← Set client password here
+    const LIC_EXPIRY   = "2026-12-31";     // ← Set expiry date here (YYYY-MM-DD)
+    // ══════════════════════════════════════════════════
+
+    // Simple hash: not cryptographic but not reversible by average user
+    function lgHash(str){
+      let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0;}
+      return "lh"+Math.abs(h).toString(36);
+    }
+
+    function lgCheckExpiry(){
+      const today=new Date().toISOString().slice(0,10);
+      return today<=LIC_EXPIRY;
+    }
+
+    function lgDaysLeft(){
+      const today=new Date();today.setHours(0,0,0,0);
+      const exp=new Date(LIC_EXPIRY);exp.setHours(0,0,0,0);
+      return Math.ceil((exp-today)/(1000*60*60*24));
+    }
+
+    function lgSubmit(){
+      const pwd=$("lgPwd").value.trim();
+      if(!pwd){$("lgErr").textContent="Please enter password.";return;}
+      if(pwd!==LIC_PASSWORD){
+        $("lgErr").textContent="❌ Wrong password. Try again.";
+        $("lgPwd").value="";$("lgPwd").focus();return;
+      }
+      // Password correct — save hash
+      saveLS("au.lic.h", lgHash(LIC_PASSWORD));
+      saveLS("au.lic.exp", LIC_EXPIRY);
+      lgUnlock();
+    }
+
+    function lgUnlock(){
+      $("licenseGate").style.display="none";
+      initApp();
+    }
+
+    function lgInit(){
+      // First check expiry
+      if(!lgCheckExpiry()){
+        $("licenseGate").style.display="none";
+        const es=$("expiredScreen");
+        es.style.display="flex";
+        const d=new Date(LIC_EXPIRY).toLocaleDateString("en-SA",{year:"numeric",month:"long",day:"numeric"});
+        $("expMsg").innerHTML=`Your license expired on <strong>${d}</strong>.<br><br>Please contact your vendor to renew.`;
+        return;
+      }
+
+      // Show days left info
+      const days=lgDaysLeft();
+      const expFormatted=new Date(LIC_EXPIRY).toLocaleDateString("en-SA",{year:"numeric",month:"long",day:"numeric"});
+      $("lgExpInfo").textContent=`License valid until: ${expFormatted} (${days} days left)`;
+
+      // Check if already authenticated on this device
+      const savedHash=getLS("au.lic.h");
+      const savedExp=getLS("au.lic.exp");
+      if(savedHash===lgHash(LIC_PASSWORD) && savedExp===LIC_EXPIRY){
+        // Already authenticated on this device — skip gate
+        lgUnlock();
+        return;
+      }
+
+      // Show gate
+      $("licenseGate").style.display="flex";
+      setTimeout(()=>$("lgPwd").focus(),300);
+    }
+
+    // Allow Enter key on password field
+    document.addEventListener("DOMContentLoaded",function(){
+      const pwd=$("lgPwd");
+      if(pwd) pwd.addEventListener("keydown",function(e){if(e.key==="Enter")lgSubmit();});
+    });
+
+    function initApp(){
+      try{
+        loadSettings();restorePanels();
+        if(!getLS("au.cnt"))saveLS("au.cnt","1");
+        $("invNo").value=useInvoiceNo();$("invDate").value=nowLocal();
+        items=[mkItem()];setLang(L);updateBrand();renderItems();calc();renderHistory();applyLockState();
+      }catch(e){console.error("Init failed:",e);alert("App failed to initialize: "+e.message);}
+    }
+
+    // ── START ──
+    lgInit();
   </script>
 </body>
 </html>
